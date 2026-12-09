@@ -1,0 +1,68 @@
+name: Run on a Podstack GPU
+description: Run a script on a Podstack GPU as a job, stream its logs into the workflow, and fail the step if the job fails.
+author: Podstack
+branding:
+  icon: cpu
+  color: orange
+inputs:
+  api-key:
+    description: A Podstack API key (ps_live_...). Store it as a repository secret. A key with the "jobs" scope is enough.
+    required: true
+  gpu-type:
+    description: GPU to run on, for example h100_80gb. See Jobs › Submit job in the console for the list.
+    required: true
+  script:
+    description: Shell script to run on the GPU.
+    required: true
+  image:
+    description: Container image.
+    default: pytorch/pytorch:latest
+  name:
+    description: Job name. Defaults to <repository>-<run id>.
+    default: ""
+  timeout-seconds:
+    description: Longest the job may run. The job is cancelled after this and billed only for the time it ran.
+    default: "3600"
+  checkout:
+    description: Clone this repository at the commit that triggered the workflow into /workspace/repo and run the script there.
+    default: "true"
+  checkout-token:
+    description: Token used to clone a private repository. It is passed to the job only for the clone.
+    default: ${{ github.token }}
+  secrets:
+    description: Comma-separated names of Podstack project secrets to give the job as environment variables, for example HF_TOKEN,WANDB_API_KEY.
+    default: ""
+  wait:
+    description: Wait for the job to finish and stream its logs. "false" submits it and returns.
+    default: "true"
+  api-base:
+    description: Podstack API base URL.
+    default: https://podstack.ai/api/v1
+outputs:
+  job-id:
+    description: The Podstack job id.
+    value: ${{ steps.run.outputs.job-id }}
+  status:
+    description: The job's final status (succeeded, failed, cancelled), or queued when wait is false.
+    value: ${{ steps.run.outputs.status }}
+  cost-usd:
+    description: What the job cost, in USD, when the job reports it.
+    value: ${{ steps.run.outputs.cost-usd }}
+runs:
+  using: composite
+  steps:
+    - id: run
+      shell: bash
+      run: bash "${{ github.action_path }}/run.sh"
+      env:
+        PODSTACK_API_KEY: ${{ inputs.api-key }}
+        PODSTACK_API_BASE: ${{ inputs.api-base }}
+        INPUT_GPU_TYPE: ${{ inputs.gpu-type }}
+        INPUT_SCRIPT: ${{ inputs.script }}
+        INPUT_IMAGE: ${{ inputs.image }}
+        INPUT_NAME: ${{ inputs.name }}
+        INPUT_TIMEOUT: ${{ inputs.timeout-seconds }}
+        INPUT_CHECKOUT: ${{ inputs.checkout }}
+        INPUT_CHECKOUT_TOKEN: ${{ inputs.checkout-token }}
+        INPUT_SECRETS: ${{ inputs.secrets }}
+        INPUT_WAIT: ${{ inputs.wait }}
